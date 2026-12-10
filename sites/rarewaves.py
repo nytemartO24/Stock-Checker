@@ -199,7 +199,11 @@ class RarewavesChecker(SiteChecker):
         # will be read: an item that is in stock AND may notify. Everything
         # else keeps the GBP figure the API gave us, which is enough for price
         # history and cannot mislead, because the currency travels with it.
-        if in_stock and alertable and self.options.get("price_country"):
+        # With alert_on_restock off, a restock can never notify, so an empty
+        # watchlist ("everything is alertable") must not mean one extra request
+        # per in-stock product — that got the whole run 429'd on 2026-12-10.
+        may_notify = alertable and self.options.get("alert_on_restock", True)
+        if in_stock and may_notify and self.options.get("price_country"):
             local = self._local_price(url)
             if local is not None:
                 price_value, currency = local
