@@ -116,3 +116,31 @@ class TestFiltering:
         check = checker(FakeClient(pages, total=2), watchlist=["0000000000001"])
         results = list(check.check())
         assert [r.alertable for r in results] == [True, False]
+
+
+class CountingClient(FakeClient):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.price_lookups = 0
+
+    def get_json(self, url, headers=None):
+        self.price_lookups += 1
+        return super().get_json(url, headers)
+
+
+class TestSekLookupVolume:
+    """2026-12-10: emptying the watchlist made every in-stock product alertable,
+    so each run fetched ~29 extra product pages and got 429'd for an hour."""
+
+    def pages(self):
+        return [[record(f"{i:013d}") for i in range(5)]]
+
+    def test_no_lookups_when_restocks_cannot_alert(self):
+        client = CountingClient(self.pages(), total=5)
+        list(checker(client, price_country="SE", alert_on_restock=False).check())
+        assert client.price_lookups == 0
+
+    def test_lookups_only_for_watched_products(self):
+        client = CountingClient(self.pages(), total=5)
+        list(checker(client, price_country="SE", watchlist=["0000000000001"]).check())
+        assert client.price_lookups == 1

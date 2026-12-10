@@ -31,6 +31,18 @@ DEFAULT_USER_AGENT = (
 # was wrong". Amazon uses 403 for throttling as readily as 429.
 BACKOFF_STATUSES = frozenset({429, 403, 503})
 
+# A Retry-After longer than this is honoured by GIVING UP for this run, not by
+# sleeping through it. Stores have asked for 600s and 1800s (gameshop and
+# lereservoir 503s); sleeping that long held the cron lock, so the next run was
+# skipped and every OTHER site went unchecked too. Giving up never retries
+# sooner than asked — it is the politer of the two.
+MAX_RETRY_AFTER = 120.0
+
+
+def _backoff_wait(response: httpx.Response, default: float) -> float:
+    retry_after = response.headers.get("Retry-After")
+    return float(retry_after) if retry_after and retry_after.isdigit() else default
+
 
 class RateLimited(Exception):
     """Raised when a host keeps refusing after the retry budget is spent."""
@@ -127,11 +139,10 @@ class PoliteClient:
 
             # Honour Retry-After when the server bothers to send one; it
             # knows better than our guess.
-            retry_after = response.headers.get("Retry-After")
-            wait = delay
-            if retry_after and retry_after.isdigit():
-                wait = float(retry_after)
-            if attempt == self.max_retries:
+            wait = _backoff_wait(response, delay)
+            if wait > MAX_RETRY_AFTER:
+                logger.warning("%s asked us to wait %.0fs — giving up on it for this run", url, wait)
+            if attempt == self.max_retries or wait > MAX_RETRY_AFTER:
                 break
             logger.warning(
                 "%s returned %s (attempt %d/%d) — backing off %.1fs",
@@ -140,7 +151,7 @@ class PoliteClient:
             time.sleep(wait)
             delay *= 2
 
-        raise RateLimited(f"{url} still returning {response.status_code} after {self.max_retries} attempts")
+        raise RateLimited(f"{url} still returning {response.status_code} after {attempt} attempt(s)")
 
     def get_json(self, url: str, headers: dict[str, str] | None = None) -> Any:
         return self.get(url, headers=headers).json()
@@ -175,9 +186,10 @@ class PoliteClient:
                 response.raise_for_status()
                 return response.json()
 
-            retry_after = response.headers.get("Retry-After")
-            wait = float(retry_after) if retry_after and retry_after.isdigit() else delay
-            if attempt == self.max_retries:
+            wait = _backoff_wait(response, delay)
+            if wait > MAX_RETRY_AFTER:
+                logger.warning("%s asked us to wait %.0fs — giving up on it for this run", url, wait)
+            if attempt == self.max_retries or wait > MAX_RETRY_AFTER:
                 break
             logger.warning(
                 "POST %s returned %s (attempt %d/%d) — backing off %.1fs",
@@ -187,4 +199,4 @@ class PoliteClient:
             delay *= 2
 
         raise RateLimited(
-            f"POST {url} still returning {response.status_code} after {self.max_retries} attempts")
+            f"POST {url} still returning {response.status_code} after {attempt} attempt(s)")

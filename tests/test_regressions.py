@@ -138,3 +138,42 @@ def test_alert_on_restock_false_reports_only_new_products(monkeypatch, tmp_path)
     run([R("p1", in_stock=False)])                       # first run seeds silently
     assert run([R("p1", in_stock=True)]) == (1, 0)       # restock: silent
     assert run([R("p1"), R("p2")]) == (2, 1)             # brand-new: still alerts
+
+
+def _client_answering(statuses, retry_after, monkeypatch):
+    """A PoliteClient whose server answers `statuses` in order; records sleeps."""
+    import httpx
+    import core.http as http
+
+    answers = list(statuses)
+    sleeps: list[float] = []
+    monkeypatch.setattr(http.time, "sleep", sleeps.append)
+
+    def handler(request):
+        return httpx.Response(answers.pop(0), headers={"Retry-After": retry_after}, json={})
+
+    client = PoliteClient(min_delay=0, max_delay=0, max_retries=3)
+    client._client = httpx.Client(transport=httpx.MockTransport(handler))
+    return client, sleeps
+
+
+def test_long_retry_after_gives_up_instead_of_sleeping(monkeypatch):
+    """gameshop/lereservoir asked for 600s/1800s; sleeping held the cron lock
+    and the next run was skipped for every site."""
+    import core.http as http
+
+    client, sleeps = _client_answering([503, 200], "1800", monkeypatch)
+    with pytest.raises(http.RateLimited):
+        client.get("https://x.test/")
+    assert sleeps == []
+
+    client, sleeps = _client_answering([503, 200], "1800", monkeypatch)
+    with pytest.raises(http.RateLimited):
+        client.post_json("https://x.test/", json={})
+    assert sleeps == []
+
+
+def test_short_retry_after_is_still_honoured(monkeypatch):
+    client, sleeps = _client_answering([429, 200], "60", monkeypatch)
+    assert client.get("https://x.test/").status_code == 200
+    assert sleeps == [60.0]
