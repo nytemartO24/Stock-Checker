@@ -23,6 +23,11 @@ PINNED = Destination("Karlskrona 371 16", usable=True, exact=True)
 
 CONFIG = yaml.safe_load((ROOT / "config" / "sites.yaml").read_text(encoding="utf-8"))
 AMAZON = CONFIG["sites"]["amazon"]
+# The live MARKETS always; the live watchlist when there is one. It was emptied
+# 2026-12-10 (nothing wanted has an ASIN yet), and the every-ASIN-on-every-market
+# property must keep being tested through that, not skipped.
+WATCHLIST = AMAZON["watchlist"] or ["B0STANDIN1", "B0STANDIN2"]
+LIVE = dict(AMAZON, watchlist=WATCHLIST)
 
 GLOW = '<span id="glow-ingress-line2">Sweden</span>'
 PAGE = (
@@ -100,9 +105,9 @@ def visits(monkeypatch, tmp_path):
 
 def test_every_asin_is_requested_on_every_market(visits):
     """The live config, not a toy one: this is the thing that must hold."""
-    urls, results, checker = visits(dict(AMAZON))
+    urls, results, checker = visits(dict(LIVE))
 
-    markets, watchlist = AMAZON["markets"], AMAZON["watchlist"]
+    markets, watchlist = LIVE["markets"], LIVE["watchlist"]
     assert len(urls) == len(markets) * len(watchlist)
     for market in markets:
         for asin in watchlist:
@@ -118,14 +123,15 @@ def test_every_asin_is_requested_on_every_market(visits):
 def test_italy_is_one_of_them(visits):
     """amazon.it was added 2026-09-16 and must actually be visited."""
     assert "it" in AMAZON["markets"]
-    urls, _results, _checker = visits(dict(AMAZON))
-    assert sum("amazon.it/" in url for url in urls) == len(AMAZON["watchlist"])
+    urls, _results, _checker = visits(dict(LIVE))
+    assert sum("amazon.it/" in url for url in urls) == len(WATCHLIST)
 
 
 def test_a_market_missing_from_a_products_catalogue_is_still_checked(visits):
-    """B0FCYT9DG6 was only ever DISCOVERED on .se. It is checked everywhere."""
-    urls, _results, _checker = visits(dict(AMAZON))
-    hosts = {url.split("/-/")[0] for url in urls if "B0FCYT9DG6" in url}
+    """B0FCYT9DG6 was only ever DISCOVERED on .se, and was checked everywhere.
+    Which market discovered an ASIN decides nothing."""
+    urls, _results, _checker = visits(dict(LIVE))
+    hosts = {url.split("/-/")[0] for url in urls if WATCHLIST[0] in url}
     assert hosts == {f"https://www.amazon.{m}" for m in AMAZON["markets"]}
 
 
@@ -251,3 +257,45 @@ def test_two_stuck_pages_in_a_row_are_still_recovered(monkeypatch, tmp_path):
     assert len(context.pages) == 3, "two replacements before the working page"
     assert results, "and the third attempt reads it"
     assert checker.errors == 0
+
+
+def test_dog_page_restarts_the_session_once(monkeypatch, tmp_path):
+    """2026-12-10: amazon.se served its error page to whole sessions, losing all
+    three ASINs on 69 of 213 runs. One fresh browser must be tried — and only
+    one, however blocked the replacement is too."""
+    from sites import amazon as amazon_module
+
+    dog = (ROOT / "tests" / "fixtures" / "amazon_se_dog_page.html").read_text(encoding="utf-8")
+    seen: list[str] = []
+    opened: list[int] = []
+
+    class Dog(FakePage):
+        def content(self):
+            return dog
+
+    def open_market(*_a, **_k):
+        opened.append(1)
+        page = Dog(seen) if len(opened) == 1 else FakePage(seen)
+        return types.SimpleNamespace(close=lambda: None), page, PINNED
+
+    monkeypatch.setattr(amazon_module.amazon_browser, "open_market", open_market)
+    monkeypatch.setattr(amazon_module.amazon_browser, "safe_goto",
+                        lambda page, url, market: page.goto(url))
+    monkeypatch.setattr(amazon_module, "sync_playwright", FakePlaywright)
+
+    options = dict(AMAZON, markets=["se"], watchlist=["B0ONE", "B0TWO"])
+    checker = AmazonChecker("amazon", options, FakeClient(), tmp_path)
+    results = list(checker.check())
+    assert len(opened) == 2
+    assert {r.product_id for r in results} == {"se:B0ONE", "se:B0TWO"}
+    assert checker.errors == 0
+
+    # Blocked again after the restart: no third browser, and the loss is counted.
+    opened.clear()
+    monkeypatch.setattr(amazon_module.amazon_browser, "open_market",
+                        lambda *_a, **_k: (opened.append(1) or
+                                           (types.SimpleNamespace(close=lambda: None), Dog(seen), PINNED)))
+    checker = AmazonChecker("amazon", options, FakeClient(), tmp_path)
+    assert list(checker.check()) == []
+    assert len(opened) == 2
+    assert checker.errors == 2

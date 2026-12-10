@@ -182,3 +182,6 @@ CLAUDE.md and trim this file.
   re-navigation. When a lesson is written down, grep for every place it applies,
   not just the one that hurt.
 
+- 2026-12-10: amazon.se's "no product title (3292 bytes)" errors were Amazon's session-wide "dog page" (`/images/G/<n>/error/`), not a parse bug — captured by rendering it. One fresh-browser restart per market rescues some reads; amazon.se throttling the VPS IP is the root cause and is NOT fixed.
+- 2026-12-10: toysnowman's 429s are Cloudflare rate-limiting the VPS IP on products.json only (same URL is 200 from home). Not fixable politely from our side; probing alternative endpoints to get round it was correctly refused. In-run Retry-After retries do rescue ~8% of reads, so keep them.
+- 2026-12-10: an empty watchlist means "alert on every restock", so "nothing wanted is released yet" needed `alert_on_restock: false` rather than just emptying lists.

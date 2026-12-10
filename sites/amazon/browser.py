@@ -37,6 +37,18 @@ USER_AGENT = (
 GLOW_INGRESS_SELECTOR = "#glow-ingress-line2"
 GLOW_OPENER_SELECTOR = "#nav-global-location-popover-link"
 
+# Amazon's "dog page": a ~3 KB "an unexpected error occurred" page whose only
+# images live under /images/G/<region>/error/. Captured on amazon.se 2026-12-10
+# (tests/fixtures/amazon_se_dog_page.html). It is served to a whole browser
+# SESSION — warm-up and every product page alike — and a fresh context often
+# gets real pages again, so it is a reason to restart, not a fact about a product.
+_DOG_PAGE_RE = re.compile(r"/images/G/\d+/error/")
+
+
+def is_error_page(html: str) -> bool:
+    """Amazon's session-level error page rather than anything about a product."""
+    return "productTitle" not in html and bool(_DOG_PAGE_RE.search(html))
+
 
 def dismiss_cookie_banner(page, market: str) -> bool:
     """Amazon's EU cookie-consent banner. On some markets it is a full-page

@@ -63,6 +63,11 @@ def check_site(config: SiteConfig, state_dir: Path, notifier: DiscordNotifier) -
             # SiteState.alert_kind); this is the switch if that gets noisy.
             if kind == "new" and not config.options.get("alert_on_new_products", True):
                 kind = None
+            # The other half: false = this store only reports brand-new products.
+            # Needed because an EMPTY watchlist means "alert on every restock",
+            # so "nothing released yet that I want" cannot be said with one.
+            if kind in ("restock", "site") and not config.options.get("alert_on_restock", True):
+                kind = None
             if kind:
                 render = {"new": format_new_product_alert,
                           "site": format_site_alert}.get(kind, format_stock_alert)

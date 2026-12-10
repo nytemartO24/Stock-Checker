@@ -16,13 +16,26 @@
 # One name per line. `#` comments and blank lines ignored. Add a product code
 # after the name if a name alone is ambiguous.
 
-Reaper Incendio
-Shark Scale
-Sterling Wolf
+# Replaced 2026-12-10. NONE of these is released yet: resolve_watchlist.py found
+# all five in 0 of 6 catalogues, so every store's watchlist is empty and
+# `alert_on_restock: false` everywhere. They will surface as NEW-PRODUCT alerts
+# (stores here, Amazon via news-notifier). When one appears, re-run the
+# resolver, add its ids to that store's watchlist and set alert_on_restock back
+# to true there; for Amazon, also set enabled: true.
+Luster Dragoon
+Vanish Lucifer
+Phoenix Force
+Valkyrie Volt
+Aero Pegasus
 
 # --- No longer hunted ---------------------------------------------------------
 # Re-add a line above to start tracking it again, then re-run
 # scripts/resolve_watchlist.py so every store's watchlist follows.
+#
+# Dropped 2026-12-10, replaced by the list above:
+# Reaper Incendio
+# Shark Scale
+# Sterling Wolf
 #
 # Dropped 2026-09-26:
 # Seize Jaguar     - was in stock on amazon.fr at 8.5x when it was dropped

@@ -355,11 +355,15 @@ class AmazonChecker(SiteChecker):
                 "precise address; set it in .env", self.name)
 
         logger.info("[%s] %s: checking %d product(s)", self.name, market, len(self.watchlist))
-        browser_handle, page, destination = amazon_browser.open_market(
-            playwright, market, config,
-            country=country, postcode=postcode,
-            headless=bool(self.options.get("headless", True)),
-        )
+
+        def open_session():
+            return amazon_browser.open_market(
+                playwright, market, config,
+                country=country, postcode=postcode,
+                headless=bool(self.options.get("headless", True)),
+            )
+
+        browser_handle, page, destination = open_session()
         if not destination.usable:
             # Availability is meaningless without the right COUNTRY: Amazon has
             # geolocated the runner instead of answering our question. Don't
@@ -374,24 +378,52 @@ class AmazonChecker(SiteChecker):
             # The note still rides along on every alert from that market.
             self.errors += 1
         location_note = destination.note
+        # ONE restart per market per run when Amazon serves its "dog page".
+        # Measured on amazon.se 2026-12-10: the error page is served to a whole
+        # SESSION (69 of 213 runs lost every .se ASIN to it, always all three
+        # together), and a fresh browser often gets real pages again. Retrying
+        # inside the same session cannot help, and more than one restart would
+        # be hammering a site that is telling us to slow down — the cost is one
+        # extra warm-up, only on runs that were already lost.
+        restarted = False
         try:
-            for asin in self.watchlist:
+            pending = list(self.watchlist)
+            while pending:
+                asin = pending[0]
                 try:
                     # Rebind: a stuck navigation is recovered by replacing the
                     # page, and the replacement has to carry to the next ASIN.
                     page, landed = self._goto_product(page, market, config, asin)
                     if not landed:
+                        pending.pop(0)
                         continue
+                    if not restarted and amazon_browser.is_error_page(page.content()):
+                        restarted = True
+                        logger.warning("[%s] %s %s: Amazon error page (session blocked) — "
+                                       "restarting the browser once", self.name, market, asin)
+                        browser_handle.close()
+                        browser_handle = None
+                        browser_handle, page, destination = open_session()
+                        if not destination.usable:
+                            self.errors += 1  # same rule as the first session
+                        location_note = destination.note
+                        continue  # same ASIN, fresh session
+                    pending.pop(0)
                     result = self._check_one(page, market, config, asin, references, country,
                                              deliveries, location_note=location_note)
                 except Exception:
+                    if browser_handle is None:
+                        raise  # the restart itself failed: no session left, lose the market
                     self.errors += 1
                     logger.exception("[%s] %s %s failed", self.name, market, asin)
+                    if pending and pending[0] == asin:
+                        pending.pop(0)
                     continue
                 if result is not None:
                     yield result
         finally:
-            browser_handle.close()
+            if browser_handle is not None:
+                browser_handle.close()
             logger.info("[%s] %s: done (delivering to %s)", self.name, market,
                         destination.text or "UNKNOWN")
 

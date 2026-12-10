@@ -121,3 +121,20 @@ def test_truncated_collection_is_flagged_as_incomplete():
     checker = ShopifyChecker("x", {"domain": "x.test", "collections": ["c"]}, Client())
     list(checker.check())
     assert checker.errors == 1
+
+
+def test_alert_on_restock_false_reports_only_new_products(monkeypatch, tmp_path):
+    """2026-12-10: every wanted product is unreleased, so watchlists are empty —
+    which on its own means "alert on every restock". alert_on_restock: false
+    must silence restocks while a never-seen product still alerts once."""
+    config = SiteConfig(name="stub", type="shopify",
+                        options={"alert_on_restock": False}, rate_limit={})
+
+    def run(results):
+        monkeypatch.setattr(main, "build_checker",
+                            lambda config, client, state_dir=None: StubChecker(results))
+        return main.check_site(config, tmp_path, DiscordNotifier("", dry_run=True))
+
+    run([R("p1", in_stock=False)])                       # first run seeds silently
+    assert run([R("p1", in_stock=True)]) == (1, 0)       # restock: silent
+    assert run([R("p1"), R("p2")]) == (2, 1)             # brand-new: still alerts

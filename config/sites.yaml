@@ -22,7 +22,11 @@ defaults:
 sites:
   amazon:
     type: amazon
-    enabled: true
+    # DISABLED 2026-12-10: none of the wanted products has an ASIN yet, so
+    # there is nothing to visit (this module never discovers products; new
+    # Amazon listings come from news-notifier's catalog scraper). Re-enable
+    # with the ASINs once one is listed.
+    enabled: false
     # EVERY market listed here is checked for EVERY ASIN below - all of them,
     # always, whatever the local page looks like. An ASIN is the same physical
     # product on every Amazon domain, so a market is never skipped because its
@@ -103,18 +107,9 @@ sites:
       # nothing. B0FCYT9DG6 was only ever discovered on .se and is checked on
       # .de/.fr/.es/.it all the same.
       #
-      # All three wanted products are listed on Amazon, and all three are here.
-      - B0FCYT9DG6  # Shark Scale 4-50UF
-      - B0DN6YLGRX  # Sterling Wolf 3-80FB — VERIFIED BY HAND; this entry used to
-                    # say "Silver Wolf", which was wrong. amazon.se titles it
-                    # "Bey Blade X Sterling Wolf", as two words. NOT in
-                    # news-notifier's discovery catalogue, so the resolver
-                    # cannot propose it — do not drop it because a resolver run
-                    # came back without it. Confirmed in stock on amazon.it
-                    # 2026-09-16 at EUR 77.98, which is a 4x scalp, so the only
-                    # reason you have not heard about it is the scalp filter.
-      - B0DNFQ99JW  # Reaper Incendio 4-70K — likewise hand-verified and absent
-                    # from discovery.
+      # Emptied 2026-12-10 with the wanted list; was B0FCYT9DG6 (Shark Scale),
+      # B0DN6YLGRX (Sterling Wolf), B0DNFQ99JW (Reaper Incendio).
+      []
       # DROPPED 2026-09-26: B0H1RFQ9L3 (Glare Cyclops 7-55FB, = .se "BEY BBX
       # Congaree" — the one whose 2027 release date used to ping twice an hour)
       # and B0H1RB48HK (Seize Jaguar HN UX, = .se "BEY BBX Browns Canyon"),
@@ -149,7 +144,13 @@ sites:
     # Watchlist entries are Ginza's own numeric product ids, visible in the
     # product URL: /product/<slug>/<id>/. Nothing here can be shared with
     # another store's list, because the names do not correspond.
+    alert_on_restock: false
     watchlist:
+      # EMPTIED 2026-12-10: the wanted list is five unreleased products that no
+      # catalogue has yet (see config/wanted_products.txt). Empty here would
+      # mean "alert on every restock", hence alert_on_restock: false above —
+      # this store now only reports brand-new products.
+      []
       # Derived from config/wanted_products.txt by scripts/resolve_watchlist.py.
       # Do not hand-edit an identifier here: re-run the resolver instead, so the
       # wanted list stays the single source of truth.
@@ -160,7 +161,6 @@ sites:
       # read the EAN off each product page and looked it up in rarewaves (whose
       # ids ARE barcodes), resolving 18 of its 21 products. The other 17 are
       # real products, just none the user wants.
-      - "952144"   # Shark Scale 4-50UF — Ginza calls it "BEYBLADE Bbx Kobuk Valley" (EAN 5010996385222)
     alert_on_new_products: true
     title_exclude:
       # Same back-catalogue pruning as the other stores. Checked against the
@@ -213,13 +213,16 @@ sites:
       - grevolution       # 2  — anime DVD
       - vforce            # 2  — anime DVD
       - backpack          # 1  — merchandise
+    alert_on_restock: false
     watchlist:
+      # EMPTIED 2026-12-10: the wanted list is five unreleased products that no
+      # catalogue has yet (see config/wanted_products.txt). Empty here would
+      # mean "alert on every restock", hence alert_on_restock: false above —
+      # this store now only reports brand-new products.
+      []
       # Derived from config/wanted_products.txt by scripts/resolve_watchlist.py.
       # Do not hand-edit an identifier here: re-run the resolver instead, so the
       # wanted list stays the single source of truth.
-      - beyblade-x-sterling-wolf-3-80-fb-ux-starter-pack                  # Sterling Wolf 3-80FB
-      - beyblade-x-scale-shark-4-50uf-attack                              # Shark Scale 4-50UF
-      - beyblade-x-starter-pack-cx-reaper-incendio-t-4-70k-balance-type   # Reaper Incendio 4-70K
       # Clock Mirage and Perseus Dark dropped 2026-09-16 — both ordered.
     alert_on_new_products: true
     rate_limit:
@@ -248,13 +251,16 @@ sites:
     # WATCHLIST ENTRIES ARE EANs. Unique to this store: every handle and sku
     # here IS the barcode, so an entry can be derived from a barcode instead of
     # looked up by hand. Everywhere else this is impossible.
+    alert_on_restock: false
     watchlist:
+      # EMPTIED 2026-12-10: the wanted list is five unreleased products that no
+      # catalogue has yet (see config/wanted_products.txt). Empty here would
+      # mean "alert on every restock", hence alert_on_restock: false above —
+      # this store now only reports brand-new products.
+      []
       # Derived from config/wanted_products.txt by scripts/resolve_watchlist.py.
       # Do not hand-edit an identifier here: re-run the resolver instead, so the
       # wanted list stays the single source of truth.
-      - "5010996309563"  # Sterling Wolf 3-80FB
-      - "5010996385222"  # Shark Scale 4-50UF
-      - "5010996309501"  # Reaper Incendio 4-70K
       # Clock Mirage (5010996404985) and Perseus Dark (5010996309471) dropped
       # 2026-09-16 — both ordered.
     alert_on_new_products: true
@@ -318,6 +324,8 @@ sites:
     # exactly the warning reason above: verified gone from both the Hasbro
     # category and the shop's own search, so delisted rather than out of stock.
     watchlist: []
+    # 2026-12-10: no restock alerts anywhere until a wanted product exists.
+    alert_on_restock: false
     alert_on_new_products: true
     rate_limit:
       # Two page loads per run against a small shop.
@@ -351,11 +359,16 @@ sites:
     # four-item bundle was missed. It is recorded on that run, so it is never
     # "new" again. Set false if a store bulk-adding stock gets noisy.
     alert_on_new_products: true
+    alert_on_restock: false
     watchlist:
+      # EMPTIED 2026-12-10: the wanted list is five unreleased products that no
+      # catalogue has yet (see config/wanted_products.txt). Empty here would
+      # mean "alert on every restock", hence alert_on_restock: false above —
+      # this store now only reports brand-new products.
+      []
       # Derived from config/wanted_products.txt by scripts/resolve_watchlist.py.
       # Do not hand-edit an identifier here: re-run the resolver instead, so the
       # wanted list stays the single source of truth.
-      - beyblade-x-scale-shark-4-50uf-ux-booster-pack                  # Shark Scale 4-50UF
       # NO BUNDLES ARE WATCHED HERE ANY MORE, and that is a real loss worth
       # stating. Bundles are watched at this store because Tread Croc existed
       # ONLY inside one and a restock went by unnoticed, which is part of why

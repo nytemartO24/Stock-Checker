@@ -445,7 +445,17 @@ at every retailer in every language, so once any catalogue names a product
 plainly its code is learned and every other catalogue can be searched by it. This
 is the cheap cousin of the barcode bridge and it needs no product-page fetch.
 
-**THE WANTED LIST IS THREE, since 2026-09-26** — Reaper Incendio, Shark Scale,
+**SINCE 2026-12-10 THE WANTED LIST IS FIVE UNRELEASED PRODUCTS** — Luster
+Dragoon, Vanish Lucifer, Phoenix Force, Valkyrie Volt, Aero Pegasus — found in 0
+of 6 catalogues. So every watchlist is empty, every store has
+`alert_on_restock: false` (an empty watchlist alone would mean "alert on every
+restock"), and Amazon is `enabled: false` (no ASINs to visit; new Amazon
+listings still come from news-notifier). Only NEW-PRODUCT alerts fire. When one
+is released: re-run the resolver, fill that store's watchlist, set its
+`alert_on_restock` back to true (Amazon: add the ASIN and re-enable). The text
+below describes the previous list.
+
+**THE WANTED LIST WAS THREE, from 2026-09-26** — Reaper Incendio, Shark Scale,
 Sterling Wolf. It was 13, then five on 2026-09-16, then these. Dropped names are
 kept commented out at the bottom of `config/wanted_products.txt` rather than
 deleted, so re-adding one is a decision rather than a half-memory, and the file

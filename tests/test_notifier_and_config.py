@@ -101,5 +101,8 @@ def test_real_config_loads_and_is_wired_to_known_types():
             assert site.options.get("currency"), f"{site.name} must declare a currency"
         if site.type == "amazon":
             assert site.options.get("markets"), f"{site.name} must name markets"
-            assert site.options.get("watchlist"), f"{site.name} must have a watchlist"
+            # Empty is legitimate while disabled (2026-12-10: nothing wanted has
+            # an ASIN yet); enabled with nothing to visit would be a silent no-op.
+            if site.enabled:
+                assert site.options.get("watchlist"), f"{site.name} must have a watchlist"
             assert site.options.get("delivery_country"), f"{site.name} must pin a destination"
